@@ -309,19 +309,21 @@ export const App: React.FC = () => {
     );
   }, [isExporting, clearCountdown, duration, triggerJump, bgmEnabled, collection?.hasBgm, flashNotice]);
 
-  // Support automated one-shot Douyin 1080p60 MP4 + Cover PNG export via ?auto_record=douyin30
+  // Support automated one-shot Douyin 1080p60 MP4 + Cover PNG export via ?auto_record=douyin30 or douyin45
   useEffect(() => {
     if (!collection || autoRecordTriggeredRef.current) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('auto_record') !== 'douyin30') return;
+    const mode = params.get('auto_record');
+    if (mode !== 'douyin30' && mode !== 'douyin45') return;
     autoRecordTriggeredRef.current = true;
+    const targetDuration: DurationPreset = mode === 'douyin30' ? 30 : 45;
 
     const runAutoExport = async () => {
       document.body.dataset.autoRecordState = 'running';
       setPublicSafeMode(true);
       publicSafeRef.current = true;
-      setDuration(30);
-      setQualityMode('ultra');
+      setDuration(targetDuration);
+      setQualityMode('smooth');
 
       // Wait briefly for canvas & 3D scene mount
       while (!webglCanvasRef.current) {
@@ -344,7 +346,7 @@ export const App: React.FC = () => {
         { triggerBrowserDownload: false },
       );
 
-      // 2) Record frame-exact 30s 1080p60 Douyin H.264 MP4
+      // 2) Record frame-exact 1080p60 Douyin H.264 MP4 with locked virtual 1/60s clock
       setIsCoverMode(false);
       setSeasonOverride('auto');
       setIsExporting(true);
@@ -354,7 +356,7 @@ export const App: React.FC = () => {
       mp4ExporterRef.current = exporter;
       const res = await exporter.run({
         webglCanvas: webglCanvasRef.current,
-        durationSec: 30,
+        durationSec: targetDuration,
         fps: 60,
         filename: 'memory-desk-2026-douyin-1080p60.mp4',
         includeBgm: false,
@@ -365,7 +367,7 @@ export const App: React.FC = () => {
         }),
         onStepFrame: (p, frameIdx) => {
           progressRef.current = p;
-          if (frameIdx % 15 === 0 || p >= 1) {
+          if (frameIdx % 20 === 0 || p >= 1) {
             setProgress(p);
           }
         },

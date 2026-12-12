@@ -37,12 +37,12 @@ export const CinemaOverlay: React.FC<CinemaOverlayProps> = ({
     { key: 'travel', start: 0.415, end: 0.542, caption: DESK_2026.captions.travel },
     { key: 'monitor', start: 0.562, end: 0.672, caption: DESK_2026.captions.monitor },
     { key: 'vinyl', start: 0.684, end: 0.75, caption: DESK_2026.captions.vinyl, extra: 'vinyl' },
-    { key: 'gashapon', start: 0.76, end: 0.834, caption: DESK_2026.captions.gashapon, extra: 'gashapon' },
-    { key: 'calendar', start: 0.844, end: 0.908, caption: DESK_2026.captions.calendar },
+    { key: 'gashapon', start: 0.76, end: 0.83, caption: DESK_2026.captions.gashapon, extra: 'gashapon' },
+    { key: 'calendar', start: 0.836, end: 0.894, caption: DESK_2026.captions.calendar },
   ];
 
   const gashaponPair = getEffectiveGashaponPair(publicSafeMode);
-  const outroAlpha = isCoverMode ? 1 : smoothstep(0.922, 0.952, progress);
+  const outroAlpha = isCoverMode ? 1 : smoothstep(0.912, 0.946, progress);
   const displayName = publicSafeMode ? DESK_2026.profile.publicName : DESK_2026.profile.name;
 
   return (

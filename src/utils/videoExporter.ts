@@ -1,4 +1,5 @@
 import { drawCinemaOverlayOnCanvas, type OverlayRenderState } from './overlayCanvasRenderer';
+import { simClock } from './simClock';
 
 function drawCoverFit(
   ctx: CanvasRenderingContext2D,
@@ -156,54 +157,64 @@ export class OfflineMp4Exporter {
     const ctx = offscreen.getContext('2d')!;
 
     const cruiseFrames = Math.round(durationSec * fps);
-    const holdOutroFrames = Math.round(fps * 0.5); // 0.5s clean hold on final fireworks frame
+    const holdOutroFrames = Math.round(fps * 2.0); // 2.0s serene hold on final panoramic fireworks
     const totalFrames = cruiseFrames + holdOutroFrames;
 
-    // Position at t=0 and let 1080p DPR resize + EffectComposer buffers settle for 3 frames
-    onStepFrame(0, 0, totalFrames);
-    await waitAnimationFrames(3);
+    simClock.offlineActive = true;
+    simClock.delta = 1 / fps;
+    simClock.time = 0;
 
-    for (let f = 0; f < totalFrames; f++) {
-      if (this.aborted) {
-        await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
-        return { saved: false };
+    try {
+      // Position at t=0 and let 1080p DPR resize + EffectComposer buffers settle for 3 frames
+      onStepFrame(0, 0, totalFrames);
+      await waitAnimationFrames(3);
+
+      for (let f = 0; f < totalFrames; f++) {
+        if (this.aborted) {
+          await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
+          return { saved: false };
+        }
+
+        const progress = Math.min(1, f / cruiseFrames);
+        // Lock virtual simulation time strictly to frame index / fps so particles & fireworks never fast-forward!
+        simClock.time = f / fps;
+        onStepFrame(progress, f, totalFrames);
+
+        // Wait 1 RAF so R3F + EffectComposer render this exact progress + virtual time step
+        await waitAnimationFrames(1);
+
+        ctx.fillStyle = '#050508';
+        ctx.fillRect(0, 0, 1920, 1080);
+        drawCoverFit(ctx, webglCanvas, 1920, 1080);
+        drawCinemaOverlayOnCanvas(ctx, 1920, 1080, getOverlayState(progress));
+
+        const jpegBlob = await canvasToBlob(offscreen, 'image/jpeg', 0.91);
+        if (!jpegBlob) {
+          await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
+          return { saved: false, error: '离屏帧编码失败' };
+        }
+
+        const frameRes = await fetch('/@mp4-export/frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'image/jpeg' },
+          body: jpegBlob,
+        });
+        if (!frameRes.ok) {
+          await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
+          return { saved: false, error: '写入 FFmpeg 视频管道失败' };
+        }
       }
 
-      const progress = Math.min(1, f / cruiseFrames);
-      onStepFrame(progress, f, totalFrames);
-
-      // Wait 1 RAF so R3F + EffectComposer render this exact progress step
-      await waitAnimationFrames(1);
-
-      ctx.fillStyle = '#050508';
-      ctx.fillRect(0, 0, 1920, 1080);
-      drawCoverFit(ctx, webglCanvas, 1920, 1080);
-      drawCinemaOverlayOnCanvas(ctx, 1920, 1080, getOverlayState(progress));
-
-      const jpegBlob = await canvasToBlob(offscreen, 'image/jpeg', 0.94);
-      if (!jpegBlob) {
-        await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
-        return { saved: false, error: '离屏帧编码失败' };
+      const finRes = await fetch('/@mp4-export/finish', { method: 'POST' });
+      const finJson = (await finRes.json()) as { ok?: boolean; outPath?: string; error?: string };
+      if (!finJson.ok) {
+        return { saved: false, error: finJson.error || 'FFmpeg 封装 MP4 失败' };
       }
 
-      const frameRes = await fetch('/@mp4-export/frame', {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg' },
-        body: jpegBlob,
-      });
-      if (!frameRes.ok) {
-        await fetch('/@mp4-export/abort', { method: 'POST' }).catch(() => {});
-        return { saved: false, error: '写入 FFmpeg 视频管道失败' };
-      }
+      return { saved: true, outPath: finJson.outPath };
+    } finally {
+      simClock.offlineActive = false;
     }
-
-    const finRes = await fetch('/@mp4-export/finish', { method: 'POST' });
-    const finJson = (await finRes.json()) as { ok?: boolean; outPath?: string; error?: string };
-    if (!finJson.ok) {
-      return { saved: false, error: finJson.error || 'FFmpeg 封装 MP4 失败' };
-    }
-
-    return { saved: true, outPath: finJson.outPath };
   }
 
   abort(): void {

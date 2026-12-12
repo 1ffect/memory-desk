@@ -89,7 +89,7 @@ export const MemoryDeskScene: React.FC<MemoryDeskSceneProps> = React.memo(
         : qualityMode === 'ultra'
           ? [1, 2]
           : [1, 1.35];
-    const msaaSamples = qualityMode === 'ultra' || isOfflineStepping ? 2 : 0;
+    const msaaSamples = qualityMode === 'ultra' && !isOfflineStepping ? 2 : 0;
 
     return (
       <Canvas

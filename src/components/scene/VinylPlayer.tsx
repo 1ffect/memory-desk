@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import type { LoadedPhoto } from '../../utils/photoManager';
 import { createVinylGrooveTexture } from '../../utils/proceduralTextures';
+import { getSimDelta, getSimTime } from '../../utils/simClock';
 
 interface VinylPlayerProps {
   albumCover: LoadedPhoto | undefined;
@@ -15,7 +16,7 @@ interface VinylPlayerProps {
  * Spinning grooved black LP, custom album cover center label + leaning album sleeve,
  * sculpted S-curved metallic tonearm resting on the groove, and delicate floating soundwave rings!
  */
-export const VinylPlayer: React.FC<VinylPlayerProps> = ({ albumCover, onSelect }) => {
+export const VinylPlayer: React.FC<VinylPlayerProps> = React.memo(({ albumCover, onSelect }) => {
   const platterRef = useRef<THREE.Group>(null);
   const waveRefs = useRef<Array<THREE.Mesh | null>>([]);
 
@@ -51,17 +52,18 @@ export const VinylPlayer: React.FC<VinylPlayerProps> = ({ albumCover, onSelect }
     };
   }, [grooveTex, footGeo, tonearmGeo]);
 
-  useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+  useFrame((state, rawDelta) => {
+    const t = getSimTime(state.clock.elapsedTime);
+    const delta = getSimDelta(rawDelta);
     // Classic 33 1/3 RPM smooth visual spin
     if (platterRef.current) {
-      platterRef.current.rotation.y -= delta * 1.35;
+      platterRef.current.rotation.y -= delta * 1.15;
     }
 
     // 3 ultra-delicate expanding golden soundwave rings rising softly above the platter
     waveRefs.current.forEach((ring, i) => {
       if (!ring) return;
-      const cycle = ((t * 0.42 + i / 3) % 1);
+      const cycle = ((t * 0.34 + i / 3) % 1);
       const scale = 0.62 + cycle * 0.92;
       ring.scale.set(scale, scale, 1);
       ring.position.y = 0.088 + cycle * 0.13;
@@ -196,4 +198,4 @@ export const VinylPlayer: React.FC<VinylPlayerProps> = ({ albumCover, onSelect }
       ))}
     </group>
   );
-};
+});

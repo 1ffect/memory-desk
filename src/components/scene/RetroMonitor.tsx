@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import type { LoadedPhoto } from '../../utils/photoManager';
 import { DESK_2026, getEffectiveStats } from '../../data/desk2026';
+import { getSimTime } from '../../utils/simClock';
 
 interface RetroMonitorProps {
   workPhotos: LoadedPhoto[];
@@ -114,7 +115,7 @@ export const RetroMonitor: React.FC<RetroMonitorProps> = React.memo(
     }, [keyRows]);
 
     useFrame((state) => {
-      const now = state.clock.elapsedTime;
+      const now = getSimTime(state.clock.elapsedTime);
       const count = workPhotos.length;
 
       let idxA = 0;

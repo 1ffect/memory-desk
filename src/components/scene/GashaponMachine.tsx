@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import { createRng } from '../../utils/proceduralTextures';
+import { getSimTime } from '../../utils/simClock';
 import { getStoryBeats } from '../../utils/timeline';
 
 interface GashaponMachineProps {
@@ -138,13 +139,13 @@ export const GashaponMachine: React.FC<GashaponMachineProps> = React.memo(({ pro
       const isVis = d > 0.01;
       droppedCapsuleRef.current.visible = isVis;
       if (isVis) {
-        const t = state.clock.elapsedTime;
+        const t = getSimTime(state.clock.elapsedTime);
         const bounce = d > 0.45 ? Math.abs(Math.sin(((d - 0.45) / 0.55) * Math.PI * 1.5)) * 0.022 * (1 - d) : 0;
         const y = THREE.MathUtils.lerp(0.06, 0.023, Math.min(1, d * 1.35)) + bounce;
         const z = THREE.MathUtils.lerp(0.088, 0.228, d);
         const x = Math.sin(d * Math.PI) * 0.018;
         droppedCapsuleRef.current.position.set(x, y, z);
-        droppedCapsuleRef.current.rotation.set(d * Math.PI * 3.1, 0.35 + Math.sin(t * 2) * 0.08, 0.32);
+        droppedCapsuleRef.current.rotation.set(d * Math.PI * 3.1, 0.35 + Math.sin(t * 1.8) * 0.08, 0.32);
       }
     }
 
@@ -152,7 +153,7 @@ export const GashaponMachine: React.FC<GashaponMachineProps> = React.memo(({ pro
       const active = beats.gashaponGlow > 0.008;
       droppedGlowLightRef.current.visible = active;
       if (active) {
-        const pulse = 0.85 + Math.sin(state.clock.elapsedTime * 3.5) * 0.15;
+        const pulse = 0.85 + Math.sin(getSimTime(state.clock.elapsedTime) * 2.8) * 0.15;
         droppedGlowLightRef.current.intensity = beats.gashaponGlow * 0.95 * pulse;
       }
     }

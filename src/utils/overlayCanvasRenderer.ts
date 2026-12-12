@@ -110,8 +110,8 @@ export function drawCinemaOverlayOnCanvas(
     { start: 0.415, end: 0.542, caption: DESK_2026.captions.travel },
     { start: 0.562, end: 0.672, caption: DESK_2026.captions.monitor },
     { start: 0.684, end: 0.75, caption: DESK_2026.captions.vinyl, extraVinyl: true },
-    { start: 0.76, end: 0.834, caption: DESK_2026.captions.gashapon, extraGashapon: true },
-    { start: 0.844, end: 0.908, caption: DESK_2026.captions.calendar },
+    { start: 0.76, end: 0.83, caption: DESK_2026.captions.gashapon, extraGashapon: true },
+    { start: 0.836, end: 0.894, caption: DESK_2026.captions.calendar },
   ];
 
   if (!isCoverShot) {
@@ -265,7 +265,7 @@ export function drawCinemaOverlayOnCanvas(
   }
 
   // === 3. FINALE 2027 OUTRO LOCKUP (or Cover Shot Title Lockup) ===
-  const outroAlpha = isCoverShot ? 1 : smoothstep(0.922, 0.952, progress);
+  const outroAlpha = isCoverShot ? 1 : smoothstep(0.912, 0.946, progress);
   if (outroAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = outroAlpha;

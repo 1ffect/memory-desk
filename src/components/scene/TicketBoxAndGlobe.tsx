@@ -5,6 +5,7 @@ import { RoundedBox } from '@react-three/drei';
 import type { LoadedPhoto } from '../../utils/photoManager';
 import { getEffectiveCities, getEffectiveTickets } from '../../data/desk2026';
 import { createGlobeTexture, createTicketStubTexture } from '../../utils/proceduralTextures';
+import { getSimDelta, getSimTime } from '../../utils/simClock';
 import { getStoryBeats } from '../../utils/timeline';
 
 interface TicketBoxAndGlobeProps {
@@ -115,8 +116,9 @@ export const TicketBoxAndGlobe: React.FC<TicketBoxAndGlobeProps> = React.memo(({
     return list.slice(0, 11);
   }, [tickets, ticketTextures, displayPostcards]);
 
-  useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+  useFrame((state, rawDelta) => {
+    const t = getSimTime(state.clock.elapsedTime);
+    const delta = getSimDelta(rawDelta);
     const beats = getStoryBeats(progressRef.current);
 
     // Steady gentle Earth rotation

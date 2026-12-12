@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import { createFlipDigitTexture, createRng, createSoftParticleTexture } from '../../utils/proceduralTextures';
+import { getSimDelta, getSimTime, simClock } from '../../utils/simClock';
 import { getSeasonWeights, getStoryBeats, type SeasonOverride } from '../../utils/timeline';
 
 interface SeasonWindowAndCalendarProps {
@@ -248,7 +249,7 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
       seeds[i * 4] = -3.3 + rand() * 3.7; // x
       seeds[i * 4 + 1] = rand() * 3.3; // y offset
       seeds[i * 4 + 2] = -1.4 - rand() * 3.2; // z
-      seeds[i * 4 + 3] = 0.24 + rand() * 0.24; // fall speed
+      seeds[i * 4 + 3] = 0.14 + rand() * 0.15; // gentle winter snowfall speed
       positions[i * 3] = seeds[i * 4];
       positions[i * 3 + 1] = seeds[i * 4 + 1];
       positions[i * 3 + 2] = seeds[i * 4 + 2];
@@ -286,8 +287,8 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
       const [cA, cB] = palettes[r % palettes.length];
       const bx = -2.55 + (r / (NUM_ROCKETS - 1)) * 1.95 + (rand() - 0.5) * 0.22;
       rockets.push({
-        cycleOffset: r * 0.56,
-        period: 2.9 + (r % 3) * 0.45,
+        cycleOffset: r * 0.85,
+        period: 4.1 + (r % 3) * 0.65,
         launchX: bx + (rand() - 0.5) * 0.22,
         burstX: bx,
         burstY: 1.15 + (r % 3) * 0.42 + rand() * 0.22,
@@ -341,17 +342,24 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
   const currentWeightsRef = useRef({ spring: 1, summer: 0, autumn: 0, winter: 0 });
   const flashColScratch = useMemo(() => new THREE.Color(0, 0, 0), []);
 
-  useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+  useFrame((state, rawDelta) => {
+    const t = getSimTime(state.clock.elapsedTime);
+    const delta = getSimDelta(rawDelta);
     const progress = progressRef.current;
     const targetW = getSeasonWeights(progress, seasonOverride);
     const cw = currentWeightsRef.current;
-    const lerpRate = Math.min(1, delta * 3.8);
-
-    cw.spring = THREE.MathUtils.lerp(cw.spring, targetW.spring, lerpRate);
-    cw.summer = THREE.MathUtils.lerp(cw.summer, targetW.summer, lerpRate);
-    cw.autumn = THREE.MathUtils.lerp(cw.autumn, targetW.autumn, lerpRate);
-    cw.winter = THREE.MathUtils.lerp(cw.winter, targetW.winter, lerpRate);
+    if (simClock.offlineActive) {
+      cw.spring = targetW.spring;
+      cw.summer = targetW.summer;
+      cw.autumn = targetW.autumn;
+      cw.winter = targetW.winter;
+    } else {
+      const lerpRate = Math.min(1, delta * 3.8);
+      cw.spring = THREE.MathUtils.lerp(cw.spring, targetW.spring, lerpRate);
+      cw.summer = THREE.MathUtils.lerp(cw.summer, targetW.summer, lerpRate);
+      cw.autumn = THREE.MathUtils.lerp(cw.autumn, targetW.autumn, lerpRate);
+      cw.winter = THREE.MathUtils.lerp(cw.winter, targetW.winter, lerpRate);
+    }
 
     // Update sky shader uniforms
     skyMaterial.uniforms.uTime.value = t;
@@ -464,12 +472,12 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
         const cArr = colAttr.array as Float32Array;
 
         let cursor = 0;
-        const gravity = 0.56;
+        const gravity = 0.34;
 
         for (let r = 0; r < fireworkSystem.rockets.length; r++) {
           const rk = fireworkSystem.rockets[r];
           const localTime = (t + rk.cycleOffset) % rk.period;
-          const ascentDur = 0.62;
+          const ascentDur = 0.88;
           const burstDur = rk.period - ascentDur;
 
           if (localTime < ascentDur) {
@@ -514,8 +522,8 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
             const normAge = Math.min(1, age / burstDur);
             const fadeBase = Math.pow(Math.max(0, 1 - normAge), 1.55) * fwPower;
 
-            // Dynamic flash bounce on window & desk right at burst explosion
-            const burstFlash = Math.exp(-age * 4.2) * fwPower;
+            // Gentle warm flash bounce on window & desk right at burst explosion
+            const burstFlash = Math.exp(-age * 2.8) * fwPower;
             flashAccum += burstFlash;
             flashCol.r += rk.colorA.r * burstFlash;
             flashCol.g += rk.colorA.g * burstFlash;
@@ -525,13 +533,13 @@ export const SeasonWindowAndCalendar: React.FC<SeasonWindowAndCalendarProps> = R
               const dx = rk.dirs[s * 3];
               const dy = rk.dirs[s * 3 + 1];
               const dz = rk.dirs[s * 3 + 2];
-              const spd = rk.speeds[s];
-              const twinkle = 0.72 + 0.28 * Math.sin(t * 22 + s * 3.1 + r);
+              const spd = rk.speeds[s] * 0.82;
+              const twinkle = 0.8 + 0.2 * Math.sin(t * 7.5 + s * 2.7 + r);
 
               for (let tr = 0; tr < TRAIL_SEGMENTS; tr++) {
-                const sampleAge = Math.max(0, age - tr * 0.042);
-                // Exponential air drag + downward gravity arc
-                const drag = (1 - Math.exp(-sampleAge * 1.85)) / 1.85;
+                const sampleAge = Math.max(0, age - tr * 0.055);
+                // Smooth graceful drag + slow willow gravity arc
+                const drag = (1 - Math.exp(-sampleAge * 1.45)) / 1.45;
                 const px = rk.burstX + dx * spd * drag;
                 const py = rk.burstY + dy * spd * drag - 0.5 * gravity * sampleAge * sampleAge;
                 const pz = rk.burstZ + dz * spd * drag;

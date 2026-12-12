@@ -70,14 +70,14 @@ export const CAMERA_KEYFRAMES: CameraKeyframe[] = [
   { t: 0.778, pos: [0.54, 0.54, 0.96], target: [1.26, 0.28, -0.18], fov: 34 },
   { t: 0.828, pos: [0.68, 0.46, 0.78], target: [1.28, 0.26, -0.18], fov: 33 },
 
-  // 0.836 - 0.906: Stop 6 · Mechanical Flip Calendar 2026 -> 2027 (Winter night window behind)
-  { t: 0.858, pos: [-0.36, 0.42, 0.66], target: [-0.94, 0.16, -0.32], fov: 33 },
-  { t: 0.896, pos: [-0.46, 0.36, 0.54], target: [-0.96, 0.15, -0.32], fov: 32 },
+  // 0.832 - 0.884: Stop 6 · Mechanical Flip Calendar 2026 -> 2027 (Winter night window behind)
+  { t: 0.848, pos: [-0.36, 0.42, 0.66], target: [-0.94, 0.16, -0.32], fov: 33 },
+  { t: 0.882, pos: [-0.44, 0.37, 0.57], target: [-0.95, 0.15, -0.32], fov: 32 },
 
-  // 0.906 - 1.00: Finale · Slow majestic pull-back to full warm desk + winter sky 3D fireworks
-  { t: 0.945, pos: [-0.08, 1.18, 2.38], target: [-0.24, 0.62, -0.45], fov: 37 },
-  { t: 0.972, pos: [0.12, 1.48, 3.16], target: [-0.22, 0.68, -0.45], fov: 38 },
-  { t: 1.0, pos: [0.18, 1.54, 3.34], target: [-0.2, 0.7, -0.45], fov: 38 },
+  // 0.882 - 1.00: Finale · Unhurried, gradual pull-back to full warm desk + winter sky 3D fireworks
+  { t: 0.924, pos: [-0.20, 0.88, 1.72], target: [-0.52, 0.44, -0.40], fov: 35 },
+  { t: 0.966, pos: [0.08, 1.44, 3.04], target: [-0.22, 0.66, -0.45], fov: 38 },
+  { t: 1.0, pos: [0.15, 1.51, 3.24], target: [-0.2, 0.69, -0.45], fov: 38 },
 ];
 
 export const STATION_JUMPS: StationJumpMeta[] = [
@@ -88,7 +88,7 @@ export const STATION_JUMPS: StationJumpMeta[] = [
   { id: 'monitor', label: '复古电脑', progress: 0.635, cameraPos: [0.16, 0.56, 0.74], cameraTarget: [0.52, 0.44, -0.44] },
   { id: 'vinyl', label: '黑胶唱机', progress: 0.725, cameraPos: [0.86, 0.63, 1.37], cameraTarget: [1.47, 0.16, 0.6] },
   { id: 'gashapon', label: '扭蛋机', progress: 0.808, cameraPos: [0.64, 0.48, 0.82], cameraTarget: [1.28, 0.26, -0.18] },
-  { id: 'calendar', label: '2027台历', progress: 0.885, cameraPos: [-0.44, 0.37, 0.56], cameraTarget: [-0.96, 0.15, -0.32] },
+  { id: 'calendar', label: '2027台历', progress: 0.875, cameraPos: [-0.44, 0.37, 0.57], cameraTarget: [-0.95, 0.15, -0.32] },
   { id: 'finale', label: '跨年烟花', progress: COVER_FRAME_PROGRESS, cameraPos: [0.12, 1.48, 3.16], cameraTarget: [-0.22, 0.68, -0.45] },
 ];
 
@@ -236,11 +236,11 @@ export function getStoryBeats(progress: number) {
   const gashaponDrop = smoothstep(0.778, 0.806, progress);
   const gashaponGlow = smoothstep(0.79, 0.812, progress) * (1 - smoothstep(0.842, 0.87, progress));
 
-  // Mechanical flip calendar crisply flips 2026 -> 2027 around 0.862 .. 0.884
-  const calendarFlip = smoothstep(0.86, 0.884, progress);
+  // Mechanical flip calendar crisply flips 2026 -> 2027 around 0.848 .. 0.872
+  const calendarFlip = smoothstep(0.848, 0.872, progress);
 
-  // Winter fireworks fire richly during finale (progress >= 0.892)
-  const fireworksIntensity = smoothstep(0.89, 0.92, progress);
+  // Winter fireworks begin rising gently right as the camera pulls back (progress >= 0.878)
+  const fireworksIntensity = smoothstep(0.878, 0.916, progress);
 
   return {
     albumTurnProgress,

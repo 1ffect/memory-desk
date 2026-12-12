@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { ContactShadows, RoundedBox } from '@react-three/drei';
+import { getSimTime } from '../../utils/simClock';
 import {
   createCoffeeLatteTexture,
   createFeltTexture,
@@ -319,7 +320,7 @@ export const DeskEnvironment: React.FC = React.memo(() => {
 
   // Animate floating dust motes & rising coffee steam
   useFrame((state) => {
-    const t = state.clock.elapsedTime;
+    const t = getSimTime(state.clock.elapsedTime);
 
     if (dustRef.current) {
       const attr = dustRef.current.geometry.attributes.position as THREE.BufferAttribute;
