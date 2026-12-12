@@ -1,0 +1,19 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Local Video & Cover Exports
+exports/
+
+# Privacy Protection: Never commit personal private photos or copyrighted local BGM
+public/photos/**/_private*
+public/bgm.mp3
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
