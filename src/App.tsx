@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { loadPhotoCollection, type PhotoCollection } from './utils/photoManager';
+import {
+  buildPhotoCollectionFromMemory,
+  loadPhotoCollection,
+  type MemoryPhotoPayload,
+  type PhotoCollection,
+} from './utils/photoManager';
 import {
   COVER_FRAME_PROGRESS,
   STATION_JUMPS,
