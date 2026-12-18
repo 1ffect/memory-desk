@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  buildPhotoCollectionFromMemory,
-  loadPhotoCollection,
-  type MemoryPhotoPayload,
-  type PhotoCollection,
-} from './utils/photoManager';
+import { loadPhotoCollection, type PhotoCollection } from './utils/photoManager';
 import {
   COVER_FRAME_PROGRESS,
   STATION_JUMPS,
@@ -453,36 +448,22 @@ export const App: React.FC = () => {
     webglCanvasRef.current = canvas;
   }, []);
 
-  // 核心桥接：接收来自 AI Agent 宿主的实时控制与隐私同步指令
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      const data = event.data;
-      if (!data || typeof data !== 'object') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        if (e.key === 'Escape') (e.target as HTMLElement).blur();
+        else return;
+      }
 
-      if (data.type === 'MEMORY_DESK_SYNC') {
-        if (typeof data.publicSafeMode === 'boolean') {
-          setPublicSafeMode(data.publicSafeMode);
-        }
-        if (data.seasonOverride) {
-          setSeasonOverride(data.seasonOverride as SeasonOverride);
-        }
-        if (typeof data.hudVisible === 'boolean') {
-          setHudVisible(data.hudVisible);
-        }
-        // ← 把更新照片记忆的这段插在这里
-      } else if (data.type === 'MEMORY_DESK_JUMP' && data.station) {
-        const target = STATION_JUMPS.find((s) => s.id === data.station);
-        if (target) {
-          setIsCoverMode(false);
-          setIsPlaying(false);
-          triggerJump(target.progress, Boolean(data.instant));
-        }
-      } else if (data.type === 'MEMORY_DESK_PLAY') {
-        if (data.playing) {
-          startImmediateCruise();
-        } else {
-          setIsPlaying(false);
-        }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        setHudVisible((v) => !v);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        handleStopAll();
       }
     };
 
