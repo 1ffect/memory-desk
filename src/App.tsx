@@ -14,6 +14,10 @@ import { CinemaOverlay } from './components/ui/CinemaOverlay';
 import { DirectorHUD } from './components/ui/DirectorHUD';
 
 export const App: React.FC = () => {
+  const isEmbedMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('embed') === '1';
+
   const [collection, setCollection] = useState<PhotoCollection | null>(null);
 
   // Playback & Director state
@@ -30,7 +34,8 @@ export const App: React.FC = () => {
   const [qualityMode, setQualityMode] = useState<RenderQuality>('smooth');
   const [showCoverGuide, setShowCoverGuide] = useState(false);
   const [isCoverMode, setIsCoverMode] = useState(false);
-  const [hudVisible, setHudVisible] = useState(true);
+  // 嵌入 Agent 工作台时默认收起底部导演台，保持画面纯净
+  const [hudVisible, setHudVisible] = useState(!isEmbedMode);
   const [bgmEnabled, setBgmEnabled] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [jumpCommand, setJumpCommand] = useState<CameraJumpCommand | null>(null);
@@ -116,7 +121,6 @@ export const App: React.FC = () => {
       setIsCoverMode(false);
       setSeasonOverride('auto');
     }
-    // If starting from cover frame or near finale, restart smoothly from 0.0
     if (restartingFromEndOrCover) {
       triggerJump(0, true);
       if (audioRef.current) {
@@ -190,6 +194,7 @@ export const App: React.FC = () => {
     [triggerJump],
   );
 
+  // 核心桥接：点击 3D 角落时，镜头飞过去 + 反向通知外层 AI Agent 宿主
   const handleJumpStation = useCallback(
     (station: StationId) => {
       const target = STATION_JUMPS.find((s) => s.id === station);
@@ -197,9 +202,60 @@ export const App: React.FC = () => {
       setIsCoverMode(false);
       setIsPlaying(false);
       triggerJump(target.progress, false);
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          {
+            type: 'MEMORY_STATION_SELECTED',
+            station,
+            progress: target.progress,
+          },
+          '*',
+        );
+      }
     },
     [triggerJump],
   );
+
+  // 核心桥接：接收来自 AI Agent 宿主的实时控制与隐私同步指令
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+
+      if (data.type === 'MEMORY_DESK_SYNC') {
+        if (typeof data.publicSafeMode === 'boolean') {
+          setPublicSafeMode(data.publicSafeMode);
+        }
+        if (data.seasonOverride) {
+          setSeasonOverride(data.seasonOverride as SeasonOverride);
+        }
+        if (typeof data.hudVisible === 'boolean') {
+          setHudVisible(data.hudVisible);
+        }
+      } else if (data.type === 'MEMORY_DESK_JUMP' && data.station) {
+        const target = STATION_JUMPS.find((s) => s.id === data.station);
+        if (target) {
+          setIsCoverMode(false);
+          setIsPlaying(false);
+          triggerJump(target.progress, Boolean(data.instant));
+        }
+      } else if (data.type === 'MEMORY_DESK_PLAY') {
+        if (data.playing) {
+          startImmediateCruise();
+        } else {
+          setIsPlaying(false);
+        }
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    // 通知父窗口 3D 记忆书桌已就绪
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'MEMORY_DESK_READY' }, '*');
+    }
+    return () => window.removeEventListener('message', onMessage);
+  }, [triggerJump, startImmediateCruise]);
 
   const handleEnterCoverFrame = useCallback(() => {
     setIsPlaying(false);
@@ -236,7 +292,6 @@ export const App: React.FC = () => {
     setIsCoverMode(false);
     setSeasonOverride('auto');
 
-    // Prefer lossless frame-stepped 1080p60 H.264 MP4 when local FFmpeg is available!
     const canMp4 = await OfflineMp4Exporter.isAvailable();
     if (canMp4) {
       if (!mp4ExporterRef.current) {
@@ -275,7 +330,6 @@ export const App: React.FC = () => {
       return;
     }
 
-    // Fallback: browser MediaRecorder 1080p60 WebM download
     triggerJump(0, true);
     if (audioRef.current && bgmEnabled && collection?.hasBgm) {
       audioRef.current.currentTime = 0;
@@ -309,7 +363,6 @@ export const App: React.FC = () => {
     );
   }, [isExporting, clearCountdown, duration, triggerJump, bgmEnabled, collection?.hasBgm, flashNotice]);
 
-  // Support automated one-shot Douyin 1080p60 MP4 + Cover PNG export via ?auto_record=douyin30 or douyin45
   useEffect(() => {
     if (!collection || autoRecordTriggeredRef.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -325,12 +378,10 @@ export const App: React.FC = () => {
       setDuration(targetDuration);
       setQualityMode('smooth');
 
-      // Wait briefly for canvas & 3D scene mount
       while (!webglCanvasRef.current) {
         await new Promise((r) => setTimeout(r, 100));
       }
 
-      // 1) Capture 1920x1080 Winter Fireworks Cover PNG
       setSeasonOverride('winter');
       setIsCoverMode(true);
       triggerJump(COVER_FRAME_PROGRESS, true);
@@ -346,7 +397,6 @@ export const App: React.FC = () => {
         { triggerBrowserDownload: false },
       );
 
-      // 2) Record frame-exact 1080p60 Douyin H.264 MP4 with locked virtual 1/60s clock
       setIsCoverMode(false);
       setSeasonOverride('auto');
       setIsExporting(true);
@@ -398,7 +448,6 @@ export const App: React.FC = () => {
     webglCanvasRef.current = canvas;
   }, []);
 
-  // Global keyboard shortcuts: Space (cruise), H (HUD toggle), ESC (stop/cancel)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
@@ -430,10 +479,8 @@ export const App: React.FC = () => {
         isCleanRecordingMode ? 'cinema-cursor-hidden' : ''
       }`}
     >
-      {/* Hidden local BGM audio element (only loaded when public/bgm.mp3 exists) */}
       {collection?.hasBgm && <audio ref={audioRef} src="/bgm.mp3" loop preload="auto" />}
 
-      {/* Locked 16:9 Cinema Widescreen Stage (fills 100% edge-to-edge on any 16:9 display / F11 fullscreen) */}
       <div
         className="relative overflow-hidden bg-[#0b090b] shadow-[0_0_90px_rgba(0,0,0,0.9)]"
         style={{
@@ -465,7 +512,6 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Cinematic Subtitles, Titles, Gashapon Cards, Letterbox & Countdown */}
         <CinemaOverlay
           progress={progress}
           publicSafeMode={publicSafeMode}
@@ -477,7 +523,6 @@ export const App: React.FC = () => {
         />
       </div>
 
-      {/* Minimalist Director Control Console (H to fold, auto-hidden during Space cruise) */}
       <DirectorHUD
         visible={hudVisible}
         isPlaying={isPlaying}
@@ -520,6 +565,10 @@ export const App: React.FC = () => {
       />
     </div>
   );
+};
+
+export default App;
+
 };
 
 export default App;
